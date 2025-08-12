@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iChat-Realtime Node Socket.io Chat App</title>
+
+  <!-- ✅ emoji-picker-element (modern & light) -->
+  <script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@^1/index.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/emoji-picker-element@1.7.1/style.css">
+
+  <!-- ✅ Socket.io -->
+  <script defer src="http://localhost:8000/socket.io/socket.io.js"></script>
+
+  <!-- ✅ Client script -->
+  <script defer src="js/client.js"></script>
+
+  <!-- ✅ CSS -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+</head>
+
+<body>
+  <nav>
+    <img class="logo" src="w2.png" alt="Logo" />
+    <h1>ConnectSphere</h1>
+  </nav>
+
+  <div class="container">
+    <div id="message-container"></div>
+    <div class="send">
+      <form action="#" id="send-container">
+        <div class="input-wrapper">
+          <!-- <textarea name="messageInp" id="messageInp" placeholder="Type a message"></textarea> -->
+          <input type="text" name="messageInp" id="messageInp" placeholder="Type a message" autocomplete="off"
+            autofocus />
+          <button type="button" id="emoji-btn" class="emoji-btn-inside">😊</button>
+        </div>
+        <button class="btn" type="submit">
+          <i class="fa fa-send-o" aria-hidden="true"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Emoji Picker -->
+  <emoji-picker id="emojiPicker" class="emojiPickerBox"></emoji-picker>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      const emojiBtn = document.getElementById('emoji-btn');
+      const picker = document.getElementById('emojiPicker');
+      const messageInput = document.getElementById('messageInp');
+
+      let pickerOpen = false;
+
+      // Position and toggle picker
+      emojiBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation(); // Prevent event bubbling
+
+        const rect = emojiBtn.getBoundingClientRect();
+        picker.style.top = '115px';
+        picker.style.left = (rect.left + window.scrollX - 150) + 'px';
+        picker.style.height = '330px';
+
+        pickerOpen = !pickerOpen;
+        picker.style.display = pickerOpen ? 'block' : 'none';
+      });
+
+      // Prevent picker clicks from closing it
+      picker.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+
+      // Insert emoji at cursor position
+      picker.addEventListener('emoji-click', event => {
+        const emoji = event.detail.unicode;
+
+        // Focus first to ensure we have the current cursor position
+        messageInput.focus();
+
+        const start = messageInput.selectionStart;
+        const end = messageInput.selectionEnd;
+        const text = messageInput.value;
+
+        // Insert emoji at cursor position
+        messageInput.value = text.slice(0, start) + emoji + text.slice(end);
+
+        // Update cursor position to after the inserted emoji
+        const newCursorPos = start + emoji.length;
+        messageInput.selectionStart = newCursorPos;
+        messageInput.selectionEnd = newCursorPos;
+
+        messageInput.dispatchEvent(new Event('input'));
+
+        // Keep picker open after emoji selection
+        // Don't close the picker here - let user continue selecting emojis
+      });
+
+      // Close picker when clicking outside
+      document.addEventListener('click', (e) => {
+        if (
+          !picker.contains(e.target) &&
+          e.target !== emojiBtn &&
+          !emojiBtn.contains(e.target) // Check if clicked element is inside emoji button
+        ) {
+          picker.style.display = 'none';
+          pickerOpen = false;
+        }
+      });
+
+      // Close picker when user manually clicks on input (to type)
+      messageInput.addEventListener('mousedown', () => {
+        // Add a small delay to allow emoji insertion to complete first
+        setTimeout(() => {
+          if (pickerOpen) {
+            picker.style.display = 'none';
+            pickerOpen = false;
+          }
+        }, 100);
+      });
+
+      messageInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+
+          // ✅ Close emoji picker on Enter
+          if (pickerOpen) {
+            picker.style.display = 'none';
+            pickerOpen = false;
+          }
+          document.getElementById('send-container').dispatchEvent(new Event('submit'));
+        }
+      });
+
+
+      //  Handle form submission
+      document.getElementById('send-container').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const message = messageInput.value.trim();
+        if (message) {
+          // Add message to chat (you can integrate with socket.io here)
+          addMessage(message, 'right', 'You');
+          messageInput.value = '';
+
+          // Close picker on send
+          picker.style.display = 'none';
+          pickerOpen = false;
+        }
+      });
+
+      // Function to add messages to chat
+      function addMessage(text, position, sender) {
+        const messageContainer = document.getElementById('message-container');
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${position}`;
+
+        const now = new Date();
+        const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        messageDiv.innerHTML = `
+        <div class="message-sender">${sender}</div>
+        <div class="message-content">
+          <div class="message-text">${text}</div>
+          <div class="timestamp">${timeString}</div>
+        </div>
+      `;
+
+        messageContainer.appendChild(messageDiv);
+        messageContainer.scrollTop = messageContainer.scrollHeight;
+      }
+
+      // Auto-resize textarea
+      messageInput.addEventListener('input', function () {
+        this.style.height = '46px';
+        this.style.height = Math.min(this.scrollHeight, 100) + 'px';
+      });
+    });
+  </script>
+
+</body>
+
+</html>
